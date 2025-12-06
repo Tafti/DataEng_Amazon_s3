@@ -3,8 +3,8 @@
 # control along with your flow code.
 
 # Generic metadata about this project
-name: Hands-On-Project
-prefect-version: 3.4.14
+name: orchestration
+prefect-version: 3.6.5
 
 # build section allows you to manage and build docker images
 build: null
@@ -14,25 +14,27 @@ push: null
 
 # pull section allows you to provide instructions for cloning this project in remote locations
 pull:
+- prefect.deployments.steps.git_clone:
+    repository: 
+    branch: master
+    access_token: null
 - prefect.deployments.steps.set_working_directory:
-    directory: D:\Hands-On-Project
+    directory: /app
 
 # the deployments section allows you to provide configuration for deploying flows
 deployments:
-- name: hello-world-task-deployment
+- name: process_ecommerce_data_deployment
   version: null
   tags: 
-    - "tasks"
-    - "tutorials"
-    - "hands-on"
-  description: "Deployment showing the sample flow"
+    - sale data to s3
+  description:  flow deployment
   schedule: 
-    interval: 60 # Run the flow every 1 minutes
-  flow_name: hello-world-with-task
-  entrypoint: data-pipeline/tests/Prefect_Example_raw.py:hello_world_with_task
-  parameters: 
-    name: "Simple Example"
+    interval: 60
+   
+  flow_name: "E-commerce Data Processing Flow"
+  entrypoint: data_processing.py:process_ecommerce_data
+  parameters: {}
   work_pool:
-    name: test-pool
+    name: local-pool
     work_queue_name: null
     job_variables: {}

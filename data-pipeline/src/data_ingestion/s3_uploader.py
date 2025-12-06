@@ -45,93 +45,54 @@ def upload_data_to_s3():
         
         # Find CSV files in data/raw/
 
-        data_folder = Path("data/raw")
-
+        data_folder = Path(__file__).resolve().parent.parent.parent.parent / 'data' / 'raw'
+        print(f"Data folder: {data_folder}")
         if not data_folder.exists():
-            data_folder = Path("../../data/raw")
-
-        if not data_folder.exists():
-            print("ERROR: Data folder not found!")
-            print("Make sure you have data/raw with CSV files")
+            print(f"ERROR: Data folder '{data_folder}' does not exist!")
             return False
 
-        # Get list of CSV files
-
-        csv_files = list(data_folder.glob("*.csv"))
-
+        # csv_files = [f.name for f in data_folder.glob('*.csv')]
+        csv_files = [f for f in data_folder.glob('*.csv')]
+        print(csv_files)
+        
         if not csv_files:
-            print(f"ERROR: No CSV files found in {data_folder}")
+            print(f"No CSV files found in '{data_folder}'")
             return False
-        
-        print(f"Found {len(csv_files)} files to upload ...")
-
-        # Upload each file
-
-        uploaded_count = 0
-        for csv_file in csv_files:
-
-            s3_key = f"raw-data/{csv_file.name}"
-
-            print(f"Uploading {csv_file.name}...")
-
+        for file_name in csv_files:
+            s3_key = f"raw-data/{file_name.name}"
+            print(f"Uploading {file_name} to S3 bucket '{bucket_name}'...")
             try:
-                s3.upload_file(str(csv_file),bucket_name,s3_key)
-                print(f"SUCCESS: Uploaded to s3://{bucket_name}/{s3_key}")
-                uploaded_count += 1
-
+                s3.upload_file(str(file_name), bucket_name, s3_key)
+                print(f"Uploaded {file_name} successfully!")
+                
             except Exception as upload_error:
-                print(f"ERROR: Failed to upload {csv_file.name}: {upload_error}")
-
-        
-        if uploaded_count == len(csv_files):
-            print(f"\nSUCCESS: All {uploaded_count} files uploaded to your data lake!")
-            return True
-        else:
-            print(f"\nPartial Success: {uploaded_count}/{len(csv_files)} files uploaded")
-            return False
-
+                print(f"ERROR: {upload_error}")
+        return True
     except Exception as e:
-        print(f"ERROR: Upload failed: {e}")
-        print("Check your AWS credentials and bucket permissions")
-        return False
+        print(f"ERROR: {e}")    
 
         # Verification
-
 def verify_upload():
-
-    print("\nVerifying upload...")
-
-    load_dotenv()
-    bucket_name = os.getenv('AWS_S3_BUCKET_NAME')
-    region = os.getenv('AWS_DEFAULT_REGION', 'us-east-1')
-
-    try:
-        # Create S3 client
-        s3 = boto3.client('s3', region_name=region)
-
-        response = s3.list_objects_v2(Bucket = bucket_name, Prefix = "raw-data/")
-
-        if "Contents" not in response:
-            print("ERROR: No files found in bucket")
-            return False
-
-        files = response["Contents"]
-        print(f"Found {len(files)} files in S3:")
-
-        total_size_mb = 0
-
-        for file in files:
-            size_mb = file['Size'] / (1024*1024)
-            total_size_mb +=size_mb
-            print(f" {file["Key"]} ({size_mb:.2f} MB)")
-
-        print(f"Total data size: {total_size_mb: .2f} MB")
-        print("Upload verification complete!")
-        return True
+        
+        load_dotenv()
     
-    except Exception as e:
-        print(f"Verification Failed: {e}")
-        return False
+        print("\n\n\n\nVerifying uploaded files in S3...")
+        bucket_name = os.getenv('AWS_S3_BUCKET_NAME')
+        region = os.getenv('AWS_DEFAULT_REGION', 'us-east-1')
+        s3 = boto3.client('s3', region_name=region)
+        print("\nVerifying uploaded files in S3...")
+        try:
+            response = s3.list_objects_v2(Bucket=bucket_name, Prefix='raw-data/')
+            if 'Contents' in response:
+                print("Files in S3 bucket:")
+                for obj in response['Contents']:
+                    print(f" - {obj['Key']}")
+            else:
+                print("No files found in S3 bucket under 'raw-data/'")
+        except Exception as list_error:
+            print(f"ERROR: {list_error}")
+
+        return True
      
 
 if __name__ == "__main__":

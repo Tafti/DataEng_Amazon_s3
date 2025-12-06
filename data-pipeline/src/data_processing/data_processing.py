@@ -1,7 +1,3 @@
-"""
-TUTORIAL: Data Processing Pipeline
-Download data from S3, clean it, transform it, and upload results back to S3.
-"""
 
 import os
 import boto3
@@ -11,8 +7,13 @@ from dotenv import load_dotenv
 from datetime import datetime
 import tempfile
 
+from prefect import flow, task, get_run_logger
+
+
+
+@flow(name="E-commerce Data Processing Flow", log_prints=True)
 def process_ecommerce_data():
-    """Download, process, and upload e-commerce data"""
+   
     
     print("Starting data processing...")
     
@@ -58,7 +59,11 @@ def process_ecommerce_data():
         print(f"ERROR: Data processing failed: {e}")
         return False
 
+@task(name="Download Data from S3", retries = 3,retry_delay_seconds = 30, cache_policy= None)
 def download_data_from_s3(s3,bucket_name):
+
+    get_run_logger().info("Downloading data files from S3")
+
 
     datasets ={}
 
@@ -87,14 +92,17 @@ def download_data_from_s3(s3,bucket_name):
 
     return datasets
 
-
+@task(name="transform data", retries = 3,retry_delay_seconds = 30, cache_policy= None)
 def transform_data(datasets):
+
+    get_run_logger().info("transforming datasets")
 
     processed = {}
 
     # Process customer data
     if 'customers' in datasets:
         customers = datasets['customers'].copy()
+        
 
         # Clean email addresses
         customers['email'] = customers['email'].str.lower().str.strip()
@@ -198,6 +206,7 @@ def transform_data(datasets):
     
     return processed
 
+@task(name="create business metrics", retries = 3,retry_delay_seconds = 30, cache_policy= None)
 def create_business_metrics(processed_datasets):
 
     metrics = {}
@@ -266,6 +275,7 @@ def create_business_metrics(processed_datasets):
     
     return metrics
 
+@task(name="upload processed data", retries = 3,retry_delay_seconds = 30, cache_policy= None)
 def upload_processed_data(s3,bucket_name,processed,metrics):
 
     upload_count = 0
@@ -324,3 +334,5 @@ if __name__ == "__main__":
 
     else:
         print("\nFix the errors and try again")
+# 
+
